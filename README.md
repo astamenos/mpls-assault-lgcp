@@ -10,17 +10,29 @@ The model jointly estimates:
 
 Crime events are filtered to aggravated assault calls from the Minneapolis open crime dataset and classified as domestic or non-domestic based on offense type and initial call type.
 
-## Data
+## Data and attribution
 
-| Source | Content |
-|--------|---------|
-| Minneapolis ArcGIS Crime API | Assault incidents 2020–2022 |
-| OpenStreetMap (`osmdata`) | Police station locations |
-| US Census ACS 2019 (`tidycensus`) | Population and poverty by tract |
-| TIGER/Line (`tigris`) | Water bodies, primary roads |
-| `data/Minneapolis_Neighborhoods/` | Neighborhood boundary shapefile (checked in) |
+This project utilizes several public datasets for its analysis:
+- Minneapolis Open Data: Aggregated assault incidents from 2020–2022.
+- US Census ACS (tidycensus): Population and poverty data by tract, sourced via the US Census Bureau.
+- TIGER/Line (tigris): Geographic boundaries for water bodies and primary roads.
+- OpenStreetMap (ODbL): Police station locations, contributing to spatial context.
 
-Processed data is written to `data/MPLS_crime.csv` by `data_processing.R`.
+The `Y` mark represents whether an incident was classified as domestic (1) or non-domestic (0). The `domestic_flag` is a call-type covariate derived from the initial call type text.
+
+**Data Dictionary:**
+| Variable | Description | Type | Notes |
+| :--- | :--- | :--- | :--- |
+| Offense | Primary offense code/description. | String | Categorical variable describing the nature of the assault. |
+| Y | Mark variable (1=Domestic, 0=Non-domestic). | Binary | The primary outcome mark for LGCP analysis. |
+| domestic_flag | Derived from initial call type text. | Binary | A covariate used in the logistic regression model. |
+| other | Placeholder for future covariates. | String | To be populated with additional relevant features. |
+
+**Data Counts (from `data/MPLS_crime.csv`):**
+- Total rows: 20,892
+- Y = 1 count: 2,742 rows
+- domestic_flag = 1 count: 9,222 rows
+- Offense "Non-Domestic" with `domestic_flag` = 1: 7,200 rows
 
 ## Usage
 
@@ -48,9 +60,10 @@ Production MCMC: 150,000 iterations, 50% burn-in, thinning by 10, 3 chains.
 
 ```
 master.R      # Entry point; sets globals, sources all scripts in order
-00_utils.R    # Helper functions, custom NIMBLE distributions
+00_00_utils.R    # Helper functions, custom NIMBLE distributions
 01_data.R     # Data ingestion, cleaning, spatial joins
 02_model.R    # GP setup, NIMBLE model, MCMC
 data/         # Raw inputs and processed CSV
 plots/        # Output figures
 ```
+No links found pointing to 'coercive-control-dashboard/'.
