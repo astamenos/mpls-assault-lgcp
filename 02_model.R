@@ -1,5 +1,5 @@
 #----- MCMC Arguments -----
-niter <- 150000
+niter <- 5000 # 150000
 nburnin <- 0.5*niter
 thin <- 10
 nviable <- (niter-nburnin)/thin

@@ -55,7 +55,7 @@ my_acs <- get_acs(
   variables = c(pop = "B01003_001", pov = "B17001_002"),
   output    = 'wide',
   state     = "MN",
-  county    = "Hennepin", 
+  county    = "Hennepin",
   year      = 2019,
   geometry  = TRUE
 ) %>%
@@ -212,7 +212,7 @@ MPLS_crime_sf <- MPLS_crime_sf %>%
 # Yearly data summary of assaults
 crime_summ <- st_drop_geometry(MPLS_crime_sf) %>% 
   group_by(period, Offense) %>% 
-  summarise(N = sum(N),
+  summarise(N = sum(Y),
             across(c(domestic_flag, other), ~mean(.x, na.rm = TRUE)))
 
 #----- Window -----
