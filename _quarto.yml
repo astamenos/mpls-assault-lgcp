@@ -25,7 +25,6 @@ website:
         file: methods.qmd
   page-footer:
     left: "Data: Minneapolis Open Data · Model: Bayesian LGCP (NIMBLE)"
-    right: "Updated nightly via GitHub Actions"
 
 format:
   html:
