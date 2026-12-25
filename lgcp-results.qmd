@@ -35,7 +35,7 @@ if (posterior_available) {
     bslib::card_body(
       "Run `source('master.R')` (requires ≈ 2 hours on 3-core parallel) to generate
        `output/lgcp_posterior.rds`. The MCMC is run separately and not part of the
-       nightly data refresh."
+       site build."
     )
   )
 }
