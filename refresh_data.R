@@ -1,5 +1,5 @@
 # refresh_data.R
-# Called by GitHub Actions (render-dashboard.yml) to update data/MPLS_crime.csv before each render.
+# Called by GitHub Actions (render-dashboard.yml) on manual runs with refresh_data ticked. Updates data/MPLS_crime.csv on the runner only.
 # Mirrors the globals from master.R, then sources 00_utils.R and 01_data.R only.
 # Never sources 02_model.R — LGCP is run separately and artifacts are checked in.
 

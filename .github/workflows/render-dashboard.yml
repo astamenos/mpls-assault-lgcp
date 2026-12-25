@@ -1,24 +1,30 @@
 name: Render and Deploy Dashboard
 
+# Pull requests: render only (checks the site builds, no deploy).
+# Push to main: render from the committed data/MPLS_crime.csv, then deploy.
+# Manual run: tick "refresh_data" to pull fresh data (city API, OpenStreetMap,
+# Census) before rendering. The refreshed CSV is used for that render only and
+# is not committed. Needs the CENSUS_API_KEY repository secret.
 on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      refresh_data:
+        description: "Pull fresh data before rendering (needs CENSUS_API_KEY)"
+        type: boolean
+        default: false
   # Nightly refresh is off. To re-enable, uncomment both lines below.
   #schedule:
   #  - cron: "0 6 * * *"   # 06:00 UTC = 01:00 CDT nightly
-  push:
-    branches: [main]
-  workflow_dispatch:       # allow manual trigger
+
+permissions:
+  contents: read
 
 jobs:
-  render:
+  build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,14 +42,15 @@ jobs:
             libgdal-dev libgeos-dev libproj-dev libudunits2-dev \
             libcurl4-openssl-dev libssl-dev libxml2-dev
 
-      - name: Install R packages
+      - name: Install R packages (render)
         uses: r-lib/actions/setup-r-dependencies@v2
         with:
           packages: |
             any::tidyverse
+            any::knitr
+            any::rmarkdown
             any::sf
             any::terra
-            any::spatstat
             any::spatstat.geom
             any::spatstat.explore
             any::leaflet
@@ -51,6 +58,13 @@ jobs:
             any::plotly
             any::gt
             any::bslib
+            any::here
+
+      - name: Install R packages (data refresh)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_data }}
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
             any::tidycensus
             any::tigris
             any::osmdata
@@ -62,14 +76,13 @@ jobs:
             any::patchwork
             any::ggnewscale
             any::scales
-            any::coda
-            any::here
-            any::quarto
+            any::spatstat
 
       - name: Set up Quarto
         uses: quarto-dev/quarto-actions/setup@v2
 
       - name: Refresh crime data
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_data }}
         env:
           CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}
         run: Rscript refresh_data.R
@@ -78,10 +91,22 @@ jobs:
         run: quarto render .
 
       - name: Upload Pages artifact
+        if: ${{ github.event_name != 'pull_request' }}
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./_site
 
+  deploy:
+    needs: build
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deploy
         uses: actions/deploy-pages@v4
