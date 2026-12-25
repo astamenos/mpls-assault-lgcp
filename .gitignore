@@ -58,5 +58,3 @@ design/
 /.quarto/
 **/*.quarto_ipynb
 .DS_Store
-design/
-.DS_Store
