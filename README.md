@@ -59,11 +59,18 @@ Production MCMC: 150,000 iterations, 50% burn-in, thinning by 10, 3 chains.
 ## Structure
 
 ```
-master.R      # Entry point; sets globals, sources all scripts in order
-00_00_utils.R    # Helper functions, custom NIMBLE distributions
-01_data.R     # Data ingestion, cleaning, spatial joins
-02_model.R    # GP setup, NIMBLE model, MCMC
-data/         # Raw inputs and processed CSV
-plots/        # Output figures
+master.R         # Entry point; sets globals, sources all scripts in order
+00_utils.R       # Helper functions, custom NIMBLE distributions
+01_data.R        # Data ingestion, cleaning, spatial joins
+02_model.R       # GP setup, NIMBLE model, MCMC
+03_dashboard.R   # Helpers for the Quarto site
+refresh_data.R   # Rebuilds data/MPLS_crime.csv (called by the render workflow)
+R/config.R       # Shared constants
+*.qmd, _quarto.yml, styles.css   # Quarto site
+data/            # Raw inputs and processed CSV
+plots/           # Output figures
 ```
-No links found pointing to 'coercive-control-dashboard/'.
+
+## How AI was used
+
+<!-- TODO(owner): tools used, tasks delegated, what you wrote, how output was verified. See issue #22. -->
