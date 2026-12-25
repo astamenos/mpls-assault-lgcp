@@ -8,7 +8,6 @@ project:
 
 website:
   title: "Minneapolis Domestic Assault Analysis"
-  favicon: null
   navbar:
     background: "#0f1117"
     foreground: "#e8eaf6"
