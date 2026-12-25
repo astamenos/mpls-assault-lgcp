@@ -56,6 +56,6 @@ p
 ```
 
 :::{.callout-note}
-Data refreshed nightly from the [Minneapolis Open Data portal](https://opendata.minneapolismn.gov).
+Data: [Minneapolis Open Data portal](https://opendata.minneapolismn.gov), committed as `data/MPLS_crime.csv`.
 LGCP model results are pre-computed; see **Model Results** for details.
 :::

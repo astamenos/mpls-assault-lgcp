@@ -22,7 +22,7 @@ make_heatmap <- function(df_year) {
   dom     <- dplyr::filter(df_year, Offense == "Domestic")
   nondom  <- dplyr::filter(df_year, Offense == "Non-Domestic")
   leaflet::leaflet() |>
-    leaflet::addProviderTiles("CartoDB.DarkMatter") |>
+    leaflet::addProviderTiles("Esri.WorldGrayCanvas")  # no API key; darkened in styles.scss |>
     leaflet.extras::addHeatmap(
       data = dom, lng = ~lng, lat = ~lat,
       group = "Domestic",
