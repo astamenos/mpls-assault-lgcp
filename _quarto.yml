@@ -28,7 +28,8 @@ website:
 format:
   html:
     theme:
-      dark: [darkly, styles.scss]
+      dark:  [darkly, ouroboros-base.scss, ouroboros-dark.scss]
+      light: [flatly, ouroboros-base.scss, ouroboros-light.scss]
     include-in-header:
       - text: |
           <link rel="preconnect" href="https://fonts.googleapis.com">

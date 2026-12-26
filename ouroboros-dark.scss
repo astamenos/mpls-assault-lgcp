@@ -1,0 +1,20 @@
+/*-- scss:defaults --*/
+// Dark: canvas #000, text #E8E6E3, headings #FFF, secondary #8E8E8E, accent gold.
+$body-bg:           #000000;
+$body-color:        #E8E6E3;
+$headings-color:    #FFFFFF;
+$link-color:        #E8E6E3;
+$link-hover-color:  #DDCBA3;
+$border-color:      #303030;
+$card-bg:           #191B1C;
+$card-border-color: #303030;
+$code-bg:           #191B1C;
+$code-color:        #E8E6E3;
+
+/*-- scss:rules --*/
+:root {
+  --ob-secondary:  #8E8E8E;
+  --ob-border:     #303030;
+  --ob-divider:    #424242;
+  --ob-link-hover: #DDCBA3;
+}

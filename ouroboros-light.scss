@@ -1,0 +1,21 @@
+/*-- scss:defaults --*/
+// Light: canvas #F5F5F5, text #000. Cards, nav, footer stay dark (design system rule).
+// Accent text uses ember-gold-900 (#5C4B38), as on the firm site.
+$body-bg:           #F5F5F5;
+$body-color:        #000000;
+$headings-color:    #000000;
+$link-color:        #000000;
+$link-hover-color:  #5C4B38;
+$border-color:      #E0E0E0;
+$card-bg:           #191B1C;
+$card-border-color: #303030;
+$code-bg:           #191B1C;
+$code-color:        #E8E6E3;
+
+/*-- scss:rules --*/
+:root {
+  --ob-secondary:  #424242;
+  --ob-border:     #E0E0E0;
+  --ob-divider:    #BDBDBD;
+  --ob-link-hover: #5C4B38;
+}
