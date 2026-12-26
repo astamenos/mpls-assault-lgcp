@@ -9,8 +9,8 @@ project:
 website:
   title: "Minneapolis Domestic Assault Analysis"
   navbar:
-    background: "#0f1117"
-    foreground: "#e8eaf6"
+    background: "#000000"
+    foreground: "#E8E6E3"
     left:
       - text: "Overview"
         file: index.qmd
@@ -33,7 +33,7 @@ format:
       - text: |
           <link rel="preconnect" href="https://fonts.googleapis.com">
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-          <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+          <link href="https://fonts.googleapis.com/css2?family=Kode+Mono:wght@400;700&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet">
     toc: false
     code-fold: true
     df-print: paged

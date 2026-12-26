@@ -28,13 +28,13 @@ make_heatmap <- function(df_year) {
       data = dom, lng = ~lng, lat = ~lat,
       group = "Domestic",
       blur = 25, max = 0.08, radius = 18,
-      gradient = c("#4f0012", "#e05c68", "#ffcdd2")
+      gradient = c("#5C4B38", "#DDCBA3", "#F2E5CC")
     ) |>
     leaflet.extras::addHeatmap(
       data = nondom, lng = ~lng, lat = ~lat,
       group = "Non-Domestic",
       blur = 25, max = 0.08, radius = 18,
-      gradient = c("#001a3a", "#4f8ef7", "#bbdefb")
+      gradient = c("#242424", "#555555", "#8E8E8E")
     ) |>
     leaflet::addLayersControl(
       overlayGroups = c("Domestic", "Non-Domestic"),

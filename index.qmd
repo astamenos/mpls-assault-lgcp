@@ -20,17 +20,17 @@ years_covered <- paste(range(crime$year), collapse = "–")
 bslib::value_box(
   title = "Total assault records",
   value = scales::comma(total_events),
-  theme = bslib::value_box_theme(bg = "#1c2233", fg = "#4f8ef7")
+  theme = bslib::value_box_theme(bg = "#191B1C", fg = "#E8E6E3")
 )
 bslib::value_box(
   title = "Domestic share",
   value = paste0(pct_dom, "%"),
-  theme = bslib::value_box_theme(bg = "#1c2233", fg = "#e05c68")
+  theme = bslib::value_box_theme(bg = "#191B1C", fg = "#DDCBA3")
 )
 bslib::value_box(
   title = "Years",
   value = years_covered,
-  theme = bslib::value_box_theme(bg = "#1c2233", fg = "#8892a4")
+  theme = bslib::value_box_theme(bg = "#191B1C", fg = "#8E8E8E")
 )
 ```
 
@@ -41,15 +41,15 @@ bslib::value_box(
 p <- trend |>
   plotly::plot_ly(
     x = ~year, y = ~n, color = ~Offense,
-    colors = c("Domestic" = "#e05c68", "Non-Domestic" = "#4f8ef7"),
+    colors = c("Domestic" = "#DDCBA3", "Non-Domestic" = "#8E8E8E"),
     type = "scatter", mode = "lines+markers",
     line = list(width = 2), marker = list(size = 7)
   ) |>
   plotly::layout(
-    paper_bgcolor = "#131720", plot_bgcolor = "#131720",
-    font  = list(color = "#e8eaf6"),
-    xaxis = list(title = "Year",   gridcolor = "#2a3147"),
-    yaxis = list(title = "Events", gridcolor = "#2a3147"),
+    paper_bgcolor = "#191B1C", plot_bgcolor = "#191B1C",
+    font  = list(family = "Syne, sans-serif", color = "#E8E6E3"),
+    xaxis = list(title = "Year",   gridcolor = "#303030"),
+    yaxis = list(title = "Events", gridcolor = "#303030"),
     legend = list(orientation = "h", y = -0.15)
   )
 p
