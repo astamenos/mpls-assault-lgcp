@@ -32,6 +32,26 @@ jsd_im <- function(im1, im2, base = 2) {
 }
 
 #----- Exponential correlation -----
+# Number of points in `pts` within `radius_km` of each element of `x`.
+# CRS is dropped on both inputs: the project CRS is labeled in metres but the
+# coordinates are scaled to km, so `radius_km` is read in coordinate units.
+count_within <- function(x, pts, radius_km) {
+  x   <- st_geometry(x)
+  pts <- st_geometry(pts)
+  suppressWarnings({
+    st_crs(x)   <- NA
+    st_crs(pts) <- NA
+  })
+  if (length(pts) == 0) return(rep(0L, length(x)))
+  lengths(st_is_within_distance(x, pts, dist = radius_km))
+}
+
+# Replace non-finite values (NA, NaN, Inf) with the median of the finite values.
+fill_median <- function(x) {
+  x[!is.finite(x)] <- median(x[is.finite(x)])
+  x
+}
+
 exp_corr <- function(dists, phi) {
   temp <- exp(-dists * phi)
   attr(temp, 'dimnames') <- NULL
