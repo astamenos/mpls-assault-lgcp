@@ -66,7 +66,7 @@ master.R         # Entry point; sets globals, sources all scripts in order
 03_dashboard.R   # Helpers for the Quarto site
 refresh_data.R   # Rebuilds data/MPLS_crime.csv (called by the render workflow)
 R/config.R       # Shared constants
-*.qmd, _quarto.yml, styles.scss   # Quarto site
+*.qmd, _quarto.yml, ouroboros-*.scss   # Quarto site
 data/            # Raw inputs and processed CSV
 plots/           # Output figures
 ```

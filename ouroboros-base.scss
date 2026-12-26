@@ -1,0 +1,162 @@
+/*-- scss:defaults --*/
+
+// OUROBOROS design system, shared by the light and dark themes.
+// Type, radius, and layout live here so toggling the theme changes colors only.
+// Source of truth: OUROBOROS-Consulting/OUROBOROS.github.io, docs/DESIGN.md and
+// _sass/primitives. Gold is the only accent. One gold element per layout.
+
+$font-display: "Kode Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+$font-body:    "Syne", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+$font-family-sans-serif: $font-body;
+$font-family-monospace:  $font-display;
+$headings-font-family:   $font-display;
+$headings-font-weight:   700;
+$headings-line-height:   1.1;
+$font-weight-base:       600;
+$line-height-base:       1.4;
+
+// Radius scale: 1, 2, 4, 6, 8 px
+$border-radius:    6px;
+$border-radius-sm: 2px;
+$border-radius-lg: 8px;
+
+/*-- scss:rules --*/
+
+:root {
+  // Fixed across themes: nav, footer, cards, tables, maps, plot panels stay dark.
+  --ob-black:   #000000;
+  --ob-surface: #191B1C;
+  --ob-ink:     #E8E6E3;
+  --ob-white:   #FFFFFF;
+  --ob-gold:    #DDCBA3;
+  --ob-muted:   #8E8E8E;
+  --ob-line:    #303030;
+}
+
+/* Navbar: black in both themes, Kode Mono caps */
+.navbar {
+  background-color: var(--ob-black) !important;
+  border-bottom: 1px solid var(--ob-line);
+}
+.navbar .navbar-title,
+.navbar .nav-link {
+  font-family: $font-display;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ob-muted);
+}
+.navbar .navbar-title { color: var(--ob-white); font-weight: 700; }
+.navbar .nav-link {
+  border-bottom: 2px solid transparent;
+}
+.navbar .nav-link:hover,
+.navbar .nav-link.active {
+  color: var(--ob-white);
+  border-bottom-color: var(--ob-white);
+}
+
+/* Footer: black, white top rule, secondary text */
+.nav-footer {
+  background-color: var(--ob-black);
+  border-top: 2px solid var(--ob-white);
+  color: var(--ob-muted);
+  font-family: $font-display;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+}
+
+/* Headings and labels: Kode Mono. Three text levels: heading, body, secondary. */
+h1, .title { font-size: 2.5rem; letter-spacing: 0; }
+h2 { font-size: 1.6rem; }
+h3 { font-size: 1.2rem; }
+h2::after {
+  content: "";
+  display: block;
+  width: 2.5rem;
+  height: 2px;
+  background: var(--ob-divider);
+  margin-top: 0.5rem;
+}
+.quarto-title .subtitle,
+h3 { color: var(--ob-secondary); }
+a { text-underline-offset: 0.2em; }
+a:hover { color: var(--ob-link-hover); }
+
+/* Cards, value boxes, callouts, tables: fixed dark surface with light text */
+.card, .callout, .gt_table {
+  --bs-body-color: #E8E6E3;
+  --bs-heading-color: #FFFFFF;
+  background: var(--ob-surface);
+  color: var(--ob-ink);
+  border: 1px solid var(--ob-line);
+  border-radius: 6px;
+}
+.card :is(h1, h2, h3, h4, h5, h6, .card-header),
+.callout :is(h1, h2, h3, h4, h5, h6, .callout-title-container) { color: var(--ob-white); }
+.callout { border-radius: 4px; }
+.callout-note    { border-left: 3px solid #555555; }
+.callout-warning { border-left: 3px solid var(--ob-gold); }
+.callout a, .card a { color: var(--ob-ink); }
+.callout a:hover, .card a:hover { color: var(--ob-gold); }
+
+.gt_table { background: var(--ob-surface) !important; color: var(--ob-ink) !important; }
+.gt_col_heading {
+  background: #242424 !important;
+  color: var(--ob-white) !important;
+  font-family: $font-display !important;
+  font-weight: 700 !important;
+}
+.gt_row { border-color: var(--ob-line) !important; }
+
+/* Buttons: gold fill, black text, Kode Mono caps, 2px radius, both themes */
+.btn-primary {
+  background: var(--ob-gold);
+  border-color: var(--ob-gold);
+  color: #000;
+  font-family: $font-display;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+.btn-primary:hover { background: #F2E5CC; border-color: #F2E5CC; color: #000; }
+
+/* Tabsets */
+.nav-tabs { border-bottom-color: var(--ob-border); }
+.nav-tabs .nav-link {
+  font-family: $font-display;
+  font-size: 0.85rem;
+  color: var(--ob-secondary);
+  border-radius: 2px 2px 0 0;
+}
+.nav-tabs .nav-link.active {
+  background: var(--ob-surface);
+  color: var(--ob-white);
+  border-color: var(--ob-line) var(--ob-line) var(--ob-surface);
+}
+
+/* Plotly and Leaflet: dark panels in both themes */
+.js-plotly-plot { border-radius: 6px; overflow: hidden; }
+.leaflet-container { background: var(--ob-black); border-radius: 6px; }
+.leaflet-tile-pane { filter: invert(100%) grayscale(100%) brightness(0.8) contrast(0.9); }
+.leaflet-control-layers,
+.leaflet-control-layers-expanded {
+  background: var(--ob-surface);
+  color: var(--ob-ink);
+  border: 1px solid var(--ob-line);
+  border-radius: 4px;
+}
+.leaflet-container .leaflet-control-attribution {
+  background: rgba(0, 0, 0, 0.7);
+  color: var(--ob-muted);
+}
+.leaflet-container .leaflet-control-attribution a { color: var(--ob-ink); }
+
+/* Honor reduced motion. No flicker. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
