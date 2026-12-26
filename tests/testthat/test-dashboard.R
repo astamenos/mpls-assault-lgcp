@@ -20,6 +20,12 @@ test_that("load_crime_data filters to expected years", {
   expect_setequal(unique(df$year), c("2020", "2021", "2022"))
 })
 
+test_that("load_crime_data derives year from quarterly period", {
+  df <- load_crime_data("data/MPLS_crime.csv")
+  skip_if_not("period" %in% names(df))
+  expect_true(all(substr(df$period, 1, 4) == df$year))
+})
+
 test_that("load_crime_data has no zero-N rows", {
   df <- load_crime_data("data/MPLS_crime.csv")
   expect_true(all(!is.na(df$x) & !is.na(df$y)))
