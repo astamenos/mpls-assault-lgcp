@@ -15,8 +15,13 @@ load_crime_data <- function(path = "data/MPLS_crime.csv") {
   required_cols <- c("year", "Offense", "Y", "domestic_flag",
                      "x", "y", "pop_dens", "pct_pov",
                      "Precinct", "Ward", "occurred_date")
-  df <- read_csv(here::here(path), show_col_types = FALSE) |>
-    mutate(year = as.character(year))
+  df <- read_csv(here::here(path), show_col_types = FALSE)
+  # The model data carries a quarterly `period` (e.g. "2021Q2"). The site
+  # reports by year, so derive it when `year` is absent.
+  if (!"year" %in% names(df) && "period" %in% names(df)) {
+    df$year <- substr(as.character(df$period), 1, 4)
+  }
+  if ("year" %in% names(df)) df$year <- as.character(df$year)
   missing <- setdiff(required_cols, names(df))
   if (length(missing) > 0) stop("Missing columns: ", paste(missing, collapse = ", "))
   df
