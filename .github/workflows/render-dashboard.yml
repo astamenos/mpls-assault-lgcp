@@ -85,7 +85,7 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_data }}
         env:
           CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}
-        run: Rscript refresh_data.R
+        run: Rscript scripts/refresh_data.R
 
       - name: Render Quarto site
         run: quarto render .

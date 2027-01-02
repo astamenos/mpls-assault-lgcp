@@ -1,5 +1,6 @@
 project:
   type: website
+  execute-dir: project
   output-dir: _site
   render:
     - "*.qmd"
@@ -13,7 +14,7 @@ website:
     foreground: "#E8E6E3"
     left:
       - text: "Overview"
-        file: pages/index.qmd
+        file: index.qmd
       - text: "Hotspots"
         file: pages/hotspots.qmd
       - text: "Model Results"

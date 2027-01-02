@@ -4,7 +4,7 @@ subtitle: "Bayesian marked LGCP · NIMBLE"
 ---
 
 ```{r setup}
-source("03_dashboard.R")
+source("R/dashboard.R")
 posterior_available <- file.exists("output/lgcp_posterior.rds")
 if (posterior_available) {
   post <- load_lgcp_posterior("output/lgcp_posterior.rds")

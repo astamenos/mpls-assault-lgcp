@@ -1,7 +1,7 @@
 # refresh_data.R
 # Called by GitHub Actions (render-dashboard.yml) on manual runs with refresh_data ticked. Updates data/MPLS_crime.csv on the runner only.
-# Mirrors the globals from master.R, then sources 00_utils.R and 01_data.R only.
-# Never sources 02_model.R — LGCP is run separately and artifacts are checked in.
+# Mirrors the globals from master.R, then sources R/utils.R and analysis/01_data.R only.
+# Never sources analysis/02_model.R — LGCP is run separately and artifacts are checked in.
 
 library(scales)
 library(patchwork)
@@ -40,7 +40,7 @@ domestic_terms <- c(
   "Emotionally Disturb Person"
 )
 
-source("00_utils.R")
-source("01_data.R")
+source("R/utils.R")
+source("analysis/01_data.R")
 
 cat("data/MPLS_crime.csv updated:", format(Sys.time(), "%Y-%m-%d %H:%M UTC"), "\n")

@@ -22,6 +22,6 @@ set.seed(51225)
 
 
 # Sourcing helper functions
-source('00_utils.R')
-source('01_data.R')
-source('02_model.R')
+source('R/utils.R')
+source('analysis/01_data.R')
+source('analysis/02_model.R')
