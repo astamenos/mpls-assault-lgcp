@@ -365,6 +365,7 @@ MPLS_crime <- MPLS_crime_sf %>%
   st_drop_geometry() %>%
   select(-coords) 
 
+MPLS_crime <- distinct(MPLS_crime, Case_Number, .keep_all = TRUE)
 count_years(MPLS_crime, "final")
 
 # Write to CSV
