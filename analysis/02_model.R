@@ -10,13 +10,30 @@ intpoint_knot_ratio <- 17
 
 plt_style <- list(x = 0.65, size = 25, hjust = 0, vjust = 1, fontface = 'bold')
 
+#----- Dev mode -----
+# Fast test configuration: fit one year (4 quarters) only. For debugging, never the final fit.
+# Usage (before source('master.R')):  Sys.setenv(LGCP_DEV_YEAR = 2021)
+# Unset it (Sys.unsetenv('LGCP_DEV_YEAR')) for the full 12-quarter fit.
+# 01_data.R has already run by this point, so the committed CSV is not affected.
+dev_year <- suppressWarnings(as.integer(Sys.getenv('LGCP_DEV_YEAR')))
+if(is.na(dev_year)) dev_year <- NULL
+if(!is.null(dev_year)) {
+  periods     <- periods[startsWith(periods, as.character(dev_year))]
+  stopifnot(length(periods) > 0)
+  periods_fac <- factor(periods, levels = periods)
+  message('DEV MODE: fitting ', dev_year, ' only (', length(periods), ' periods)')
+}
+out_tag <- if(is.null(dev_year)) '' else paste0('_dev', dev_year)  # keeps dev outputs from overwriting the real ones
+
 #----- Model -----
 model_code <- nimbleCode({
   # LGCP likelihood
+  # The intensity is separable in space and time, so the integral over
+  # D x T factors: sum_t exp(delta_1[t]) * sum_a area_A[a] * exp(eta_A[a]).
+  # Integration points are therefore kept at n_A cells, not n_A x n_periods.
   s[1:n_points] ~ d_lgcp(
-    lambda_sV = lambda_sV[1:n_V],
-    lambda_s  = lambda[1:n_points],
-    E_V       = area[1:n_V]
+    lambda_s = lambda[1:n_points],
+    Lambda   = Lambda_int
   )
   
   ## Draw non-centered GP normals
@@ -53,6 +70,9 @@ model_code <- nimbleCode({
     
     Xbeta_loc_ips[k]  <- inprod(X_int_V[k, 1:p_int], beta[1:p_int])
     eta_loc_ips[k]   <- Xbeta_loc_ips[k] + W1_loc_ips[k] + log_pop_dens_V[k]
+    
+    ## expected count per cell at delta_1 = 0
+    mu_A[k]          <- area_A[k] * exp(eta_loc_ips[k])
   }
   
   # Observed-point likelihood
@@ -65,18 +85,8 @@ model_code <- nimbleCode({
     logit(pi[i]) <- inprod(X_mark[i, 1:p_mark], gamma[1:p_mark]) + delta_2[period[i]]
   }
   
-  # Integration points
-  for(j in 1:n_V) {
-    # Intensity model
-    log(lambda_sV[j]) <- eta_loc_ips[loc_V[j]] + delta_1[period_V[j]]
-    
-    # Mark model
-    logit(pi_V[j])    <- inprod(X_mark_V[j, 1:p_mark], gamma[1:p_mark]) + delta_2[period_V[j]]
-    
-    # Posterior surfaces
-    lambda_sV_dom[j]    <- lambda_sV[j] * pi_V[j]
-    lambda_sV_nondom[j] <- lambda_sV[j] * (1-pi_V[j])
-  }
+  # Integrated intensity over space and time
+  Lambda_int <- sum(exp_delta_1[1:n_periods]) * sum(mu_A[1:n_A])
 
   # Temporal random effects
   for(t in 1:n_periods) {
@@ -91,6 +101,8 @@ model_code <- nimbleCode({
     
     delta_1[t] <- tau[1]*u1_c[t]
     delta_2[t] <- tau[2]*u2_c[t]
+    
+    exp_delta_1[t] <- exp(delta_1[t])
   }
   
   # Priors for covariate coefficients
@@ -110,7 +122,8 @@ model_code <- nimbleCode({
 })
 
 ## ----- Loading Data -----
-MPLS_crime <- read_csv('data/MPLS_crime.csv')
+MPLS_crime <- read_csv('data/MPLS_crime.csv') %>%
+  filter(period %in% periods)  # no-op unless dev mode is on
 MPLS_crime_sf <- st_as_sf(MPLS_crime, 
                           coords = c('x','y'), 
                           crs=crs_use) %>%
@@ -503,7 +516,7 @@ ips <- st_drop_geometry(ips_sf)
 # Calculate tract-level averages
 ips_sf <- st_join(
   st_set_geometry(ips_sf, 'centroid'), 
-  my_acs %>% select(pop_dens, pct_pov, GEOID), 
+  my_acs %>% select(pop_dens, pct_pov, pct_renter, jobs_dens, res_share, GEOID), 
   join = st_within,   # only keeps rows where the point falls inside a tract
   left = FALSE        # drop any integration points that don’t lie in a tract
 ) %>%
@@ -523,7 +536,38 @@ MPLS_crime_sf <- MPLS_crime_sf %>%
   ) %>%
   filter(period == temp_period) %>%
   select(Precinct, Ward, GEOID, grid_id, period, Case_Number, Type, 
-         Offense_Category, Offense, Y, pop, pop_dens, pct_pov, domestic_flag)
+         Offense_Category, Offense, Y, pop, pop_dens, pct_pov, domestic_flag,
+         occurred_datetime)
+
+# ----- Added covariates: tract level and event time -----
+# Tract covariates join to events by GEOID. Hour and weekend exist only for
+# events (mark model). Integration points get the event average, which is 0
+# after standardizing. Timestamps are read as local wall-clock time.
+tract_covs <- st_drop_geometry(my_acs) %>%
+  select(GEOID, pct_renter, jobs_dens, res_share)
+
+MPLS_crime_sf <- MPLS_crime_sf %>%
+  mutate(GEOID = as.character(GEOID),
+         occurred_datetime = as.POSIXct(occurred_datetime, tz = 'UTC')) %>%
+  left_join(tract_covs, by = 'GEOID') %>%
+  mutate(
+    log_jobs_dens = log1p(jobs_dens),
+    hour_dec = as.numeric(format(occurred_datetime, '%H')) +
+               as.numeric(format(occurred_datetime, '%M')) / 60,
+    hour_sin = sin(2 * pi * hour_dec / 24),
+    hour_cos = cos(2 * pi * hour_dec / 24),
+    weekend  = as.numeric(format(occurred_datetime, '%u') %in% c('6', '7')),
+    across(c(pct_pov, pct_renter, res_share, log_jobs_dens), fill_median)
+  )
+
+ips_sf <- ips_sf %>%
+  mutate(
+    log_jobs_dens = log1p(jobs_dens),
+    hour_sin = mean(MPLS_crime_sf$hour_sin),
+    hour_cos = mean(MPLS_crime_sf$hour_cos),
+    weekend  = mean(MPLS_crime_sf$weekend),
+    across(c(pct_pov, pct_renter, res_share, log_jobs_dens), fill_median)
+  )
 
 
 # Compute the distance from each crime point to its nearest police station:
@@ -552,7 +596,9 @@ dist_roads_obs <- st_distance(
 MPLS_crime_sf <- MPLS_crime_sf %>%
   mutate(dist_police = as.numeric(dist_police_obs),
          dist_water = as.numeric(dist_water_obs),
-         dist_roads = as.numeric(dist_roads_obs))
+         dist_roads = as.numeric(dist_roads_obs),
+         alc_dens     = log1p(count_within(geometry, alcohol_sf, 0.5)),
+         transit_dens = log1p(count_within(geometry, transit_sf, 0.25)))
 
 # Repeat for integration points (ips):
 nearest_idx <- st_nearest_feature(ips_sf, police_pols)
@@ -579,7 +625,9 @@ dist_roads_int <- st_distance(
 ips_sf <- ips_sf %>%
   mutate(dist_police = as.numeric(dist_police_int),
          dist_water = as.numeric(dist_water_int),
-         dist_roads = as.numeric(dist_roads_int))
+         dist_roads = as.numeric(dist_roads_int),
+         alc_dens     = log1p(count_within(centroid, alcohol_sf, 0.5)),
+         transit_dens = log1p(count_within(centroid, transit_sf, 0.25)))
 ips <- st_drop_geometry(ips_sf)
 
 n_A <- length(unique(ips_sf$centroid))
@@ -718,8 +766,16 @@ print(plt)
 
 #---- Hyperparameter Estimation -----
 ##---- Design Matrices -----
-covariates_int  <- c('dist_water', 'domestic_flag')
-covariates_mark <- c('dist_water')
+# Intensity: exogenous surfaces only. Nothing is built from the crime records.
+#   pct_pov, pct_renter  ACS 2019 tract
+#   alc_dens             log(1 + bars, pubs, nightclubs, liquor stores within 0.5 km)
+#   log_jobs_dens        log(1 + LODES 2019 jobs per km2)
+#   transit_dens         log(1 + bus and rail stops within 0.25 km)
+# Mark (domestic vs non-domestic): housing and land-use context plus event time.
+covariates_int  <- c('pct_pov', 'pct_renter', 'alc_dens', 'log_jobs_dens',
+                     'transit_dens', 'dist_water')
+covariates_mark <- c('pct_renter', 'alc_dens', 'res_share',
+                     'hour_sin', 'hour_cos', 'weekend', 'dist_water')
 intercept <- TRUE
 MPLS_crime <- st_drop_geometry(MPLS_crime_sf)
 
@@ -745,10 +801,10 @@ if(intercept) {
   X_mark_V <- cbind(1, X_mark_V)
   
   f_int <- formula(N ~ X_int_c + (1|period) + offset(1*(log(pop_dens/mean(pop_dens)))))
-  f_mark <- formula(cbind(Y, N-Y) ~ (1|period) + X_mark)
+  f_mark <- formula(Y ~ (1|period) + X_mark)
 } else {
   f_int <- formula(N ~ 0 + X_int_c + (1|period) + offset(1*(log(pop_dens/mean(pop_dens)))))
-  f_mark <- formula(cbind(Y, N-Y) ~ 0 + (1|period) + X_mark)
+  f_mark <- formula(Y ~ 0 + (1|period) + X_mark)
 }
 
 MPLS_crime$X_int <- X_int
@@ -822,17 +878,12 @@ v_beta   <- mean(SE_beta_MLE^2)           # average sampling variance
 nu2_beta <- pmax(s2_beta - v_beta, 1e-8)  # ensure non‐negative
 nu_beta   <- sqrt(nu2_beta)               # this is your EB prior SD
 
-# Binomial GLMM to get starting values for gamma
-mark_mod <- lme4::glmer(f_mark, data=filter(ips, N>0), family = 'binomial',
+# Bernoulli GLMM (event level) to get starting values for gamma.
+# Event level because the mark covariates include hour and weekend, which exist
+# only for events. The earlier cell-level binomial fit and its residual
+# variogram were diagnostic only (not used downstream) and are dropped.
+mark_mod <- lme4::glmer(f_mark, data = MPLS_crime, family = 'binomial',
                         control = glmerControl(optimizer = "bobyqa", optCtrl = list(npt = 5)))
-ips_sf$pearson_resid_mark <- NA
-ips_sf$pearson_resid_mark[ips_sf$N > 0] <- residuals(mark_mod, type = "pearson")
-vg_emp <- variogram(pearson_resid_mark ~ 1, data = filter(ips_sf, N > 0), width = bin_width, cutoff = 5)
-
-vgm0   <- vgm(psill = max(vg_emp$gamma)-1, 
-              model = "Exp", range = 1/6, nugget = 1)
-vg_fit <- fit.variogram(vg_emp[-1,], model = vgm0)
-plot(vg_emp, vg_fit, main = "Empirical & Fitted Variogram")
 glmm_summ <- summary(mark_mod)
 glmm_summ
 
@@ -901,13 +952,14 @@ loc_idx <- match(st_as_text(MPLS_crime_sf$geometry), obs_coords$txt)
 
 
 ips_loc <- ips %>% 
-  distinct(x, y, X_int, pop, pop_dens) %>% 
+  distinct(x, y, X_int, pop, pop_dens, clipped_area) %>% 
   mutate(loc_A = row_number())
 
 loc_V_idx  <- match(
   paste0(ips$x, '-', ips$y),
   paste0(ips_loc$x, '-', ips_loc$y)
 )
+stopifnot(!anyNA(loc_V_idx), nrow(ips_loc) == n_A)  # likelihood assumes one static row per cell
 
 if(intercept) {
   obs_X_int_scaled  <- scale(obs_coords$X_int[,-1], scale = TRUE)
@@ -971,25 +1023,28 @@ n_periods <- length(unique(period_idx))
 data_list <- list(
   s = as.numeric(loc_idx),
   Y       = MPLS_crime_sf$Y,
-  area = ips$clipped_area,
+  area_A = ips_loc$clipped_area,
   log_pop_dens     =  as.numeric(1*(log(obs_coords$pop_dens))) - mean(log(obs_coords$pop_dens)),
   log_pop_dens_V   = as.numeric(1*(log(ips_loc$pop_dens))) - mean(log(ips_loc$pop_dens)),
   X_int   = obs_coords$X_int,  # n_locations × p_int,
   X_int_V = ips_loc$X_int,
-  X_mark  = MPLS_crime_sf$X_mark,
+  X_mark  = MPLS_crime_sf$X_mark
+)
+
+# Index objects for post-processing only (not part of the model)
+surface_inputs <- list(
+  loc_V    = loc_V_idx,
+  period_V = as.integer(as.factor(ips$period)),
   X_mark_V = ips$X_mark
 )
 
 ##-----Constants-----
 constants_list <- list(
   loc         = loc_idx,
-  loc_V       = loc_V_idx,
   period = period_idx,
-  period_V = as.integer(as.factor(ips$period)),
   n_points    = nrow(MPLS_crime_sf),
   n_locations = nrow(obs_coords),
   n_A         = n_A,
-  n_V         = n_V,
   n_K         = n_K,
   n_periods     = n_periods,
   L1 = L1,
@@ -1126,8 +1181,8 @@ clusterEvalQ(cl, {
     )
     
     # Adding monitors for derived quantities of interest
-    config$addMonitors(c('lambda_sV_dom', 'lambda_sV_nondom', 
-                         'delta_1', 
+    # Posterior surfaces are rebuilt after sampling (see posterior_surfaces() in 00_utils.R)
+    config$addMonitors(c('delta_1', 
                          'delta_2',
                          'W1star[1]', 'W1star[5]', 'W1star[13]',
                          'sigma', 'tau'
@@ -1199,9 +1254,10 @@ summary(samples[,c(params_beta, params_gamma,
 samples_comb <- do.call(rbind, samples)
 
 ##----- Posterior Intensity Maps -----
-posterior_intensity(samples_comb = samples_comb, model_summary = model_summary)
+surfaces <- posterior_surfaces(samples_comb, data_list, constants_list, surface_inputs)
+posterior_intensity(samples_comb = samples_comb, model_summary = model_summary, surfaces = surfaces)
 
-ggsave('plots/posterior_mean.png', width = 12, height = 10, dpi = 300)
+ggsave(paste0('plots/posterior_mean', out_tag, '.png'), width = 12, height = 10, dpi = 300)
 
 # ----- Save LGCP artifact for dashboard -----
 dir.create('output', showWarnings = FALSE)
@@ -1213,9 +1269,9 @@ saveRDS(
     p_int           = p_int,
     p_mark          = p_mark,
     n_periods         = n_periods,
-    covariates_int  = c("intercept", "dist_water", "domestic_flag"),
-    covariates_mark = c("intercept", "dist_water")
+    covariates_int  = c("intercept", covariates_int),
+    covariates_mark = c("intercept", covariates_mark)
   ),
-  file = 'output/lgcp_posterior.rds'
+  file = paste0('output/lgcp_posterior', out_tag, '.rds')
 )
 

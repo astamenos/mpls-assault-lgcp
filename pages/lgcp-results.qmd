@@ -28,7 +28,7 @@ The figure shows posterior mean assault intensity (events/km²) for domestic (le
 
 ```{r param-table}
 if (posterior_available) {
-  format_posterior_table(post$samples_comb, post$p_int, post$p_mark)
+  format_posterior_table(post$samples_comb, post$covariates_int, post$covariates_mark)
 } else {
   bslib::card(
     bslib::card_header("Model artifact unavailable"),
