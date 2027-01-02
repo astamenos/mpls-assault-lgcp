@@ -40,6 +40,7 @@ domestic_terms <- c(
   "Emotionally Disturb Person"
 )
 
+source("R/config.R")
 source("R/utils.R")
 source("analysis/01_data.R")
 

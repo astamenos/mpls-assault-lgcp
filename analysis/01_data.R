@@ -1,19 +1,59 @@
 # ----- Crime -----
 # Loading the Minneapolis crime data
-url <- "https://services.arcgis.com/afSMGVsC7QlRK1kZ/arcgis/rest/services/Crime_Data/FeatureServer/0/query?outFields=*&where=1%3D1&f=geojson"
-crime_data <- st_read(url)
+# The server caps records per request, so fetch the IDs first, then page.
+base_url <- "https://services.arcgis.com/afSMGVsC7QlRK1kZ/arcgis/rest/services/Crime_Data/FeatureServer/0/query"
+where <- paste(
+  "Offense_Category LIKE '%Assault%' AND Offense LIKE '%Aggravated%'",
+  "AND Occurred_Date >= DATE '2020-01-01' AND Occurred_Date < DATE '2023-01-01'"
+)
+ids <- jsonlite::fromJSON(paste0(
+  base_url, "?where=", URLencode(where, reserved = TRUE), "&returnIdsOnly=true&f=json"
+))$objectIds
+stopifnot(length(ids) > 0)
+
+crime_data <- split(ids, ceiling(seq_along(ids) / 200)) %>%
+  lapply(function(chunk) {
+    st_read(paste0(base_url, "?objectIds=", paste(chunk, collapse = ","),
+                   "&outFields=*&f=geojson"), quiet = TRUE)
+  }) %>%
+  bind_rows()
+stopifnot(nrow(crime_data) == length(ids))
 
 # ----- Landscapes -----
+# ----- OpenStreetMap fetch -----
+# Public Overpass servers often time out. Alternate between two, wait between
+# tries, and cache each result so a rerun skips what already succeeded.
+osm_fetch <- function(query, name, tries = 6) {
+  cache_file <- file.path('data', 'osm_cache', paste0(name, '_raw.rds'))
+  if (file.exists(cache_file)) return(readRDS(cache_file))
+  servers <- c("https://overpass-api.de/api/interpreter",
+               "https://overpass.kumi.systems/api/interpreter")
+  for (i in seq_len(tries)) {
+    set_overpass_url(servers[(i - 1) %% length(servers) + 1])
+    res <- tryCatch(osmdata_sf(query), error = function(e) {
+      message(name, " attempt ", i, " failed: ", conditionMessage(e))
+      NULL
+    })
+    if (!is.null(res)) {
+      dir.create(dirname(cache_file), showWarnings = FALSE, recursive = TRUE)
+      saveRDS(res, cache_file)
+      return(res)
+    }
+    if (i < tries) Sys.sleep(30 * i)
+  }
+  stop("OpenStreetMap query failed after ", tries, " tries: ", name)
+}
+
 ##----- Police Stations -----
 # Get the bounding box for Minneapolis, MN
 bbox_minneapolis <- getbb("Minneapolis, MN")
 
 # Build an Overpass query for all OSM features tagged amenity=police
-query_police <- opq(bbox_minneapolis) %>%
+query_police <- opq(bbox_minneapolis, timeout = 180) %>%
   add_osm_feature(key = "amenity", value = "police")
 
 # Download the results as sf
-police_osm <- osmdata_sf(query_police)
+police_osm <- osm_fetch(query_police, "police")
 
 # Extract point‐mapped stations, plus centroids of any polygons
 police_pols <- police_osm$osm_polygons %>%
@@ -42,7 +82,8 @@ osm_points_km <- function(bbox, key, value, cache_name) {
   cache_file <- file.path('data', 'osm_cache', paste0(cache_name, '.rds'))
   if (file.exists(cache_file)) return(readRDS(cache_file))
 
-  res <- osmdata_sf(add_osm_feature(opq(bbox), key = key, value = value))
+  res <- osm_fetch(add_osm_feature(opq(bbox, timeout = 180), key = key, value = value),
+                   cache_name)
   to_km <- function(g) {
     g <- st_transform(st_geometry(g), crs_use)
     g <- g / 1000
@@ -170,20 +211,34 @@ crime_data <- crime_data %>%
                   ceiling(as.integer(format(occurred_datetime, "%m")) / 3))) %>%
   filter(period %in% periods)
 
-# The kind of crimes people commit...
-offense_cat <- st_drop_geometry(crime_data) %>%
-  select(Offense_Category, Offense) %>%
-  distinct() %>%
-  arrange(Offense_Category, Offense)
+# Events are NIBRS aggravated assaults. The "Subset" rows only mark which of
+# those cases are domestic, so they are a flag, not extra events.
+domestic_cases <- crime_data %>%
+  st_drop_geometry() %>%
+  filter(grepl("^Domestic Aggravated", Offense)) %>%
+  pull(Case_Number)
+
+crime_data <- crime_data %>%
+  filter(trimws(Offense_Category) == "Assault Offenses",
+         trimws(Offense) == "Aggravated Assault") %>%
+  mutate(Offense = if_else(Case_Number %in% domestic_cases,
+                           "Domestic", "Non-Domestic"))
+
+# Row counts by year at each step, to show where records drop out
+count_years <- function(df, step) {
+  n <- table(substr(df$occurred_date, 1, 4))
+  message(step, ": ", paste(names(n), n, sep = "=", collapse = ", "))
+}
+count_years(crime_data, "aggravated assaults")
+message("domestic cases without an aggravated row: ",
+        sum(!domestic_cases %in% crime_data$Case_Number))
 
 #
 MPLS_crime_sf <- crime_data %>%
-  drop_na(Problem_Initial | Problem_Final) %>%
   mutate(
     period = factor(period, levels = levels(periods_fac)),
     call_type = trimws(gsub("~PD", "", gsub("\\s*\\([^\\)]+\\)", "", Problem_Initial))),
     Offense_Category = factor(Offense_Category),
-    Offense = if_else(grepl('Domestic', Offense), 'Domestic', 'Non-Domestic'),
     Offense = factor(Offense),
     Crime_Count_cat = case_when(
       Crime_Count == 1 ~ '1',
@@ -192,7 +247,6 @@ MPLS_crime_sf <- crime_data %>%
     )
   ) %>%
   filter(
-    Offense_Category %in% offense_cat$Offense_Category[grep('Aggravated Assault', offense_cat$Offense)],
     period %in% periods,
     Latitude != 0,
     Longitude != 0,
@@ -310,6 +364,8 @@ MPLS_crime <- MPLS_crime_sf %>%
          y = coords[,'Y']) %>%
   st_drop_geometry() %>%
   select(-coords) 
+
+count_years(MPLS_crime, "final")
 
 # Write to CSV
 write_csv(MPLS_crime, 'data/MPLS_crime.csv')
