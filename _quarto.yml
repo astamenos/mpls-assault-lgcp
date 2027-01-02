@@ -13,23 +13,23 @@ website:
     foreground: "#E8E6E3"
     left:
       - text: "Overview"
-        file: index.qmd
+        file: pages/index.qmd
       - text: "Hotspots"
-        file: hotspots.qmd
+        file: pages/hotspots.qmd
       - text: "Model Results"
-        file: lgcp-results.qmd
+        file: pages/lgcp-results.qmd
       - text: "Resources"
-        file: domestic-violence.qmd
+        file: pages/domestic-violence.qmd
       - text: "Methods"
-        file: methods.qmd
+        file: pages/methods.qmd
   page-footer:
     left: "Data: Minneapolis Open Data · Model: Bayesian LGCP (NIMBLE)"
 
 format:
   html:
     theme:
-      dark:  [darkly, ouroboros-base.scss, ouroboros-dark.scss]
-      light: [flatly, ouroboros-base.scss, ouroboros-light.scss]
+      dark:  [darkly, themes/ouroboros-base.scss, themes/ouroboros-dark.scss]
+      light: [flatly, themes/ouroboros-base.scss, themes/ouroboros-light.scss]
     include-in-header:
       - text: |
           <link rel="preconnect" href="https://fonts.googleapis.com">
