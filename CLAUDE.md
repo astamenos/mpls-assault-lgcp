@@ -15,11 +15,11 @@ All scripts must be run through `master.R`, which sets globals and sources the o
 source('master.R')
 ```
 
-Never source `00_utils.R`, `01_data.R`, or `02_model.R` directly — they depend on globals defined in `master.R` (`crs_use`, `years`, `years_fac`, `call_types`, `domestic_terms`).
+Never source `R/utils.R`, `analysis/01_data.R`, or `analysis/02_model.R` directly — they depend on globals defined in `master.R` (`crs_use`, `years`, `years_fac`, `call_types`, `domestic_terms`).
 
-**Test a short MCMC run** (uses `test_run()` from `00_utils.R`):
+**Test a short MCMC run** (uses `test_run()` from `R/utils.R`):
 ```r
-# After sourcing master.R through 01_data.R:
+# After sourcing master.R through analysis/01_data.R:
 result <- test_run(model_code, data_list, constants_list, cov_beta, cov_gamma, n_iter = 5000)
 ```
 
@@ -30,9 +30,9 @@ result <- test_run(model_code, data_list, constants_list, cov_beta, cov_gamma, n
 ```
 master.R
 ├── sets globals: crs_use (UTM 15N), years (2020-2022), call_types, domestic_terms
-├── source('00_utils.R')   — helper functions and NIMBLE custom distributions
-├── source('01_data.R')    — data ingestion, cleaning, spatial joins
-└── source('02_model.R')   — model definition, GP setup, MCMC
+├── source('R/utils.R')   — helper functions and NIMBLE custom distributions
+├── source('analysis/01_data.R')    — data ingestion, cleaning, spatial joins
+└── source('analysis/02_model.R')   — model definition, GP setup, MCMC
 ```
 
 ### Coordinate System
@@ -41,9 +41,9 @@ All spatial objects are projected to `"+proj=utm +zone=15 +datum=WGS84"` then sc
 
 ### Data Flow
 
-1. **`01_data.R`** pulls live data (Minneapolis Crime ArcGIS API, OSM police stations, ACS Census tracts, tigris water/roads), filters to aggravated assaults 2020–2022, deduplicates by datetime+geometry, derives `domestic_flag` from call type text, jitters duplicate locations, and writes `data/MPLS_crime.csv`.
+1. **`analysis/01_data.R`** pulls live data (Minneapolis Crime ArcGIS API, OSM police stations, ACS Census tracts, tigris water/roads), filters to aggravated assaults 2020–2022, deduplicates by datetime+geometry, derives `domestic_flag` from call type text, jitters duplicate locations, and writes `data/MPLS_crime.csv`.
 
-2. **`02_model.R`** reads `data/MPLS_crime.csv`, constructs the spatstat point process objects, fits a variogram to estimate the GP range (`phi_E0`), places adaptive knots (denser in high-crime areas), builds the Cholesky-factored GP basis matrices (`L1`, `C_cross_C_inv_*`), and runs the NIMBLE MCMC.
+2. **`analysis/02_model.R`** reads `data/MPLS_crime.csv`, constructs the spatstat point process objects, fits a variogram to estimate the GP range (`phi_E0`), places adaptive knots (denser in high-crime areas), builds the Cholesky-factored GP basis matrices (`L1`, `C_cross_C_inv_*`), and runs the NIMBLE MCMC.
 
 ### Model Structure
 
@@ -53,7 +53,7 @@ The NIMBLE model (`model_code`) is a **marked LGCP**:
 - **GP**: low-rank approximation using `n_K` knots; non-centered parameterization (`z1 ~ N(0,1)`, then `W1star = L1 @ z1`)
 - **MCMC**: block RW samplers — `beta` and `gamma` use empirical proposal covariances updated between runs; `(log_sigma, z1)` sampled jointly; `(u1, u2)` use AF_slice
 
-### Key Functions (`00_utils.R`)
+### Key Functions (`R/utils.R`)
 
 | Function | Purpose |
 |----------|---------|
@@ -67,7 +67,7 @@ The NIMBLE model (`model_code`) is a **marked LGCP**:
 
 ## External Data Dependencies
 
-`01_data.R` fetches live from:
+`analysis/01_data.R` fetches live from:
 - Minneapolis Crime API (ArcGIS FeatureServer) — requires internet
 - OpenStreetMap via `osmdata` — requires internet
 - US Census via `tidycensus` — requires a Census API key in `.Renviron` as `CENSUS_API_KEY`
@@ -77,7 +77,7 @@ The Minneapolis Neighborhoods shapefile is checked in at `data/Minneapolis_Neigh
 
 ## MCMC Configuration
 
-Production run settings (in `02_model.R`):
+Production run settings (in `analysis/02_model.R`):
 - `niter = 150000`, `nburnin = 75000`, `thin = 10`, `nchains = 3`
 - Yields `(niter - nburnin) / thin = 7500` posterior samples per chain
 

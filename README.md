@@ -59,16 +59,16 @@ Production MCMC: 150,000 iterations, 50% burn-in, thinning by 10, 3 chains.
 ## Structure
 
 ```
-master.R         # Entry point; sets globals, sources all scripts in order
-00_utils.R       # Helper functions, custom NIMBLE distributions
-01_data.R        # Data ingestion, cleaning, spatial joins
-02_model.R       # GP setup, NIMBLE model, MCMC
-03_dashboard.R   # Helpers for the Quarto site
-refresh_data.R   # Rebuilds data/MPLS_crime.csv (called by the render workflow)
-R/config.R       # Shared constants
-*.qmd, _quarto.yml, ouroboros-*.scss   # Quarto site
-data/            # Raw inputs and processed CSV
-plots/           # Output figures
+master.R           # Entry point
+R/                 # config, utils, dashboard helpers
+analysis/          # 01_data.R, 02_model.R
+scripts/           # refresh_data.R
+index.qmd, pages/  # Quarto site
+themes/            # Site styles
+tests/             # testthat
+data/              # Raw inputs and processed CSV
+plots/             # Output figures
+archive/           # Old poster
 ```
 
 ## How AI was used

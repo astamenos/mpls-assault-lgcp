@@ -3,7 +3,7 @@ title: "Crime Hotspots"
 ---
 
 ```{r setup}
-source("03_dashboard.R")
+source("R/dashboard.R")
 crime <- load_crime_data("data/MPLS_crime.csv")
 
 # Convert UTM km → WGS84 for leaflet

@@ -1039,7 +1039,7 @@ clusterExport(cl, c('model_code', 'data_list', 'constants_list', 'niter', 'n_per
 clusterEvalQ(cl, {
   library(nimble)
   library(beepr)
-  source('utils.R')
+  source('R/utils.R')
   nimbleOptions(verbose = F)
 })
 

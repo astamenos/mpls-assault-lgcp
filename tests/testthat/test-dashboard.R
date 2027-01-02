@@ -3,7 +3,7 @@ library(dplyr)
 library(here)
 
 # Source the file under test (functions exist once sourced)
-source(here::here("03_dashboard.R"))
+source(here::here("R/dashboard.R"))
 
 # ── load_crime_data ───────────────────────────────────────────────────────────
 
@@ -50,7 +50,7 @@ test_that("compute_annual_trend pct_domestic is in [0, 100]", {
 
 test_that("load_lgcp_posterior returns list with required elements", {
   skip_if_not(file.exists("output/lgcp_posterior.rds"),
-              "LGCP artifact not present — run 02_model.R first")
+              "LGCP artifact not present — run analysis/02_model.R first")
   post <- load_lgcp_posterior("output/lgcp_posterior.rds")
   required <- c("samples_comb", "ips_sf", "model_summary",
                 "p_int", "p_mark", "n_years",
