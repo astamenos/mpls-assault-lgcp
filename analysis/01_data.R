@@ -223,7 +223,9 @@ MPLS_crime_sf <- MPLS_crime_sf %>%
       semi_join(dup_datetime_geom, by = c("occurred_date", "geometry_str")) %>%
       filter(Offense == "Domestic")
   ) %>%
-  arrange(Precinct, Ward, geometry_str, period)
+  arrange(Precinct, Ward, geometry_str, period) %>%
+  # One row per case. Repeats share status, time, and location.
+  distinct(Case_Number, .keep_all = TRUE)
 
 
 # Derive domestic_flag based on relevant call types
