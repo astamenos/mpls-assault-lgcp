@@ -261,25 +261,12 @@ MPLS_crime_sf <- crime_data %>%
          geometry_str = st_as_text(geometry)) %>%
   st_set_crs(crs_use)
 
-# Deduplicate based on datetime and geometry
-dup_datetime_geom <- MPLS_crime_sf %>%
-  st_drop_geometry() %>%
-  group_by(occurred_date, geometry_str) %>%
-  filter(n_distinct(Offense) > 1) %>%
-  ungroup() %>%
-  distinct(occurred_datetime, occurred_date, geometry_str)
-
-# Keep only Domestic where duplicated, and all others as-is
+# One row per case. Domestic status is already set per case above, so events
+# sharing a block and day are separate cases and all of them stay.
 MPLS_crime_sf <- MPLS_crime_sf %>%
-  anti_join(dup_datetime_geom, by = c("occurred_date", "geometry_str")) %>%
-  bind_rows(
-    MPLS_crime_sf %>%
-      semi_join(dup_datetime_geom, by = c("occurred_date", "geometry_str")) %>%
-      filter(Offense == "Domestic")
-  ) %>%
   arrange(Precinct, Ward, geometry_str, period) %>%
-  # One row per case. Repeats share status, time, and location.
   distinct(Case_Number, .keep_all = TRUE)
+count_years(MPLS_crime_sf, "one row per case")
 
 
 # Derive domestic_flag based on relevant call types

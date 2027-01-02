@@ -773,7 +773,7 @@ print(plt)
 #   transit_dens         log(1 + bus and rail stops within 0.25 km)
 # Mark (domestic vs non-domestic): housing and land-use context plus event time.
 covariates_int  <- c('pct_pov', 'pct_renter', 'alc_dens', 'log_jobs_dens',
-                     'transit_dens', 'dist_water')
+                     'transit_dens', 'dist_roads')
 covariates_mark <- c('pct_renter', 'alc_dens', 'res_share',
                      'hour_sin', 'hour_cos', 'weekend', 'dist_water')
 intercept <- TRUE
@@ -992,7 +992,7 @@ if(kern == 'Gaus') {
   C_cross_C_inv_int_1 <- C_cross_int_gauss_cov_1 %*% inv_W1star_gauss_cov
 
   
-  L1 <- chol(W1star_gauss_cov)
+  L1 <- t(chol(W1star_gauss_cov))
 } else if (kern == 'Exp') {
   # pre-compute matrices for faster computation since phi is fixed
   W1star_exp_cov <- exp_corr(dists_knots, phi = phi_1)
@@ -1004,7 +1004,7 @@ if(kern == 'Gaus') {
   C_cross_C_inv_obs_1 <- C_cross_obs_exp_cov_1 %*% inv_W1star_exp_cov
   C_cross_C_inv_int_1 <- C_cross_int_exp_cov_1 %*% inv_W1star_exp_cov
   
-  L1 <- chol(W1star_exp_cov)
+  L1 <- t(chol(W1star_exp_cov))
 }
 
 # Check problematic knnots based on covariates
