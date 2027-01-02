@@ -34,6 +34,51 @@ police_pols <- police_pols %>%
   st_set_crs(crs_use)
 
 
+##----- Alcohol and transit (OSM) -----
+# Point layers in km, same CRS convention as the rest of the pipeline.
+# Polygons use their centroid. Cached in data/osm_cache/ so reruns do not depend
+# on Overpass being up. Delete that folder to refresh.
+osm_points_km <- function(bbox, key, value, cache_name) {
+  cache_file <- file.path('data', 'osm_cache', paste0(cache_name, '.rds'))
+  if (file.exists(cache_file)) return(readRDS(cache_file))
+
+  res <- osmdata_sf(add_osm_feature(opq(bbox), key = key, value = value))
+  to_km <- function(g) {
+    g <- st_transform(st_geometry(g), crs_use)
+    g <- g / 1000
+    st_set_crs(g, crs_use)
+  }
+
+  pts   <- res$osm_points
+  pols  <- res$osm_polygons
+  geoms <- list()
+  if (!is.null(pts) && nrow(pts) > 0 && key %in% names(pts)) {
+    # Keep tagged nodes only. Untagged nodes are polygon vertices.
+    geoms$pts <- to_km(pts[!is.na(pts[[key]]) & pts[[key]] %in% value, ])
+  }
+  if (!is.null(pols) && nrow(pols) > 0) {
+    geoms$pols <- st_centroid(to_km(pols))
+  }
+  out <- if (length(geoms) == 0) st_sfc(crs = crs_use) else do.call(c, unname(geoms))
+
+  dir.create(dirname(cache_file), showWarnings = FALSE, recursive = TRUE)
+  saveRDS(out, cache_file)
+  out
+}
+
+# Bars, pubs, nightclubs, and liquor stores
+alcohol_sf <- c(
+  osm_points_km(bbox_minneapolis, 'amenity', c('bar', 'pub', 'nightclub'), 'osm_bars'),
+  osm_points_km(bbox_minneapolis, 'shop', 'alcohol', 'osm_liquor')
+)
+
+# Bus stops and rail stations (stands in for the Metro Transit GTFS stops)
+transit_sf <- c(
+  osm_points_km(bbox_minneapolis, 'highway', 'bus_stop', 'osm_bus_stops'),
+  osm_points_km(bbox_minneapolis, 'railway', c('station', 'tram_stop'), 'osm_rail_stops')
+)
+
+
 ##----- MPLS -----
 # Loading Minneapolis neighborhood shapefile
 MPLS <- st_read('data/Minneapolis_Neighborhoods/Minneapolis_Neighborhoods.shp')
@@ -49,25 +94,46 @@ st_crs(city_poly) <- crs_use
 #xmin <- min(st_drop_geoometry(city_poly[,1]))
 #ymin <- min(city_poly[,2])
 
+#----- LODES (jobs by workplace tract) -----
+# LODES7 uses 2010 census geography, matching the 2019 ACS tracts below.
+# 2019 is pre-pandemic, so downtown jobs are likely overstated for 2020-2022.
+lodes_url <- 'https://lehd.ces.census.gov/data/lodes/LODES7/mn/wac/mn_wac_S000_JT00_2019.csv.gz'
+lodes_tract <- read_csv(
+  lodes_url,
+  col_types = cols_only(w_geocode = col_character(), C000 = col_double())
+) %>%
+  mutate(GEOID = substr(w_geocode, 1, 11)) %>%
+  group_by(GEOID) %>%
+  summarise(jobs = sum(C000), .groups = 'drop')
+
 #----- ACS -----
 my_acs <- get_acs(
   geography = "tract",
-  variables = c(pop = "B01003_001", pov = "B17001_002"),
+  variables = c(pop = "B01003_001", pov = "B17001_002",
+                hu = "B25001_001", occ = "B25003_001", rent = "B25003_003"),
   output    = 'wide',
   state     = "MN",
   county    = "Hennepin",
   year      = 2019,
   geometry  = TRUE
 ) %>%
+  left_join(lodes_tract, by = "GEOID") %>%
   st_transform(crs = crs_use) %>%
   mutate(
-    area_km2 = as.numeric(st_area(geometry)) / 1e6,
-    pop_dens = popE / area_km2,
-    pct_pov  = 100*povE/popE
+    area_km2   = as.numeric(st_area(geometry)) / 1e6,
+    pop_dens   = popE / area_km2,
+    pct_pov    = 100*povE/popE,
+    pct_renter = if_else(occE > 0, 100*rentE/occE, NA_real_),
+    jobs       = replace_na(jobs, 0),
+    jobs_dens  = jobs / area_km2,
+    # Housing share of housing units plus jobs: a land-use mix proxy
+    res_share  = if_else(huE + jobs > 0, huE / (huE + jobs), NA_real_)
   ) %>%
   mutate(geometry = geometry/1000) %>%
   st_set_crs(crs_use) %>%  
-  st_intersection(city_poly, .predicate = st_within) 
+  st_intersection(city_poly, .predicate = st_within) %>%
+  # Tracts with no occupied units or no housing get the citywide median
+  mutate(across(c(pct_renter, res_share), fill_median))
 
 ##----- Water -----
 water_sf <- tigris::area_water(state = '27', county = '053') %>%

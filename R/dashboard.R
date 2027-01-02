@@ -94,16 +94,18 @@ kde_crime_raster <- function(crime_df, window, sigma_km = 0.5,
 # Parameter labels must stay in sync with covariates_int / covariates_mark
 # stored in the RDS (see Task 1 contract).
 
-format_posterior_table <- function(samples_comb, p_int, p_mark) {
+format_posterior_table <- function(samples_comb, covariates_int, covariates_mark) {
+  p_int  <- length(covariates_int)
+  p_mark <- length(covariates_mark)
   params <- c(
     paste0("beta[",  seq_len(p_int),  "]"),
     paste0("gamma[", seq_len(p_mark), "]"),
     "sigma", "tau[1]", "tau[2]"
   )
   labels <- c(
-    "Intercept (intensity)", "Dist. water — intensity",
-    "Intercept (mark)",      "Dist. water — mark", "Domestic flag — mark",
-    "GP amplitude σ",        "Year RE precision τ₁", "Year RE precision τ₂"
+    paste(covariates_int,  "(intensity)"),
+    paste(covariates_mark, "(mark)"),
+    "GP amplitude σ", "Time RE SD (intensity)", "Time RE SD (mark)"
   )
 
   purrr::map_dfr(params, function(p) {

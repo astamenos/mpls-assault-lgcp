@@ -32,6 +32,26 @@ jsd_im <- function(im1, im2, base = 2) {
 }
 
 #----- Exponential correlation -----
+# Number of points in `pts` within `radius_km` of each element of `x`.
+# CRS is dropped on both inputs: the project CRS is labeled in metres but the
+# coordinates are scaled to km, so `radius_km` is read in coordinate units.
+count_within <- function(x, pts, radius_km) {
+  x   <- st_geometry(x)
+  pts <- st_geometry(pts)
+  suppressWarnings({
+    st_crs(x)   <- NA
+    st_crs(pts) <- NA
+  })
+  if (length(pts) == 0) return(rep(0L, length(x)))
+  lengths(st_is_within_distance(x, pts, dist = radius_km))
+}
+
+# Replace non-finite values (NA, NaN, Inf) with the median of the finite values.
+fill_median <- function(x) {
+  x[!is.finite(x)] <- median(x[is.finite(x)])
+  x
+}
+
 exp_corr <- function(dists, phi) {
   temp <- exp(-dists * phi)
   attr(temp, 'dimnames') <- NULL
@@ -240,8 +260,8 @@ test_run <- function(model_code, data_list, constants_list, cov_beta, cov_gamma,
   )
   
   # Adding monitors for derived quantities of interest
-  config$addMonitors(c('lambda_sV_dom', 'lambda_sV_nondom', 
-                       'delta_1', 
+  # Posterior surfaces are rebuilt after sampling (see posterior_surfaces())
+  config$addMonitors(c('delta_1', 
                        'delta_2',
                        'W1star[1]', 'W1star[5]', 'W1star[13]',
                        'sigma', 'tau'
@@ -293,7 +313,8 @@ test_run <- function(model_code, data_list, constants_list, cov_beta, cov_gamma,
   
   print(summary(samples[, c(params_beta, params_gamma, params_varcomp)]))
   
-  posterior_intensity(samples_comb, model_summary)
+  surfaces <- posterior_surfaces(samples_comb, data_list, constants_list, surface_inputs)
+  posterior_intensity(samples_comb, model_summary, surfaces)
   
   return(list(
     compiled   = compiled,
@@ -304,8 +325,61 @@ test_run <- function(model_code, data_list, constants_list, cov_beta, cov_gamma,
   ))
 }
 
+#----- Posterior Surfaces (post-processing) -----
+# Posterior mean intensity by offense type at every integration point (cell x period).
+# These are NOT monitored during MCMC (n_V nodes per iteration is too large). They are
+# rebuilt from saved draws of beta, gamma, z1, log_sigma, delta_1, delta_2, and mirror
+# the model code exactly:
+#   eta_A    = X_int_V beta + sigma * C_cross_C_inv_int_1 (W1star - mean(W1star)) + log_pop_dens_V
+#   lambda   = exp(eta_A + delta_1[t])
+#   pi       = plogis(X_mark_V gamma + delta_2[t])
+#   dom      = lambda * pi,  nondom = lambda * (1 - pi)
+# `inputs` is surface_inputs from 02_model.R (loc_V, period_V, X_mark_V).
+posterior_surfaces <- function(samples_comb, data_list, constants_list, inputs, chunk = 500) {
+  p_int     <- constants_list$p_int
+  p_mark    <- constants_list$p_mark
+  n_K       <- constants_list$n_K
+  n_A       <- constants_list$n_A
+  n_periods <- constants_list$n_periods
+  
+  grab  <- function(prefix, n) samples_comb[, paste0(prefix, '[', seq_len(n), ']'), drop = FALSE]
+  beta  <- grab('beta', p_int)
+  gamma <- grab('gamma', p_mark)
+  z1    <- grab('z1', n_K)
+  d1    <- grab('delta_1', n_periods)
+  d2    <- grab('delta_2', n_periods)
+  sigma <- exp(samples_comb[, 'log_sigma'])
+  n_d   <- nrow(samples_comb)
+  
+  # Mark design is constant across periods, so keep one row per cell
+  X_mark_A <- inputs$X_mark_V[match(seq_len(n_A), inputs$loc_V), , drop = FALSE]
+  stopifnot(max(abs(inputs$X_mark_V - X_mark_A[inputs$loc_V, , drop = FALSE])) < 1e-8)
+  
+  dom <- nondom <- matrix(0, nrow = n_A, ncol = n_periods)
+  for(idx in split(seq_len(n_d), ceiling(seq_len(n_d) / chunk))) {
+    W   <- z1[idx, , drop = FALSE] %*% t(constants_list$L1)      # W1star (n_draws x n_K)
+    W   <- W - rowMeans(W)                                        # centered
+    eta <- sigma[idx] * (W %*% t(constants_list$C_cross_C_inv_int_1)) +
+      beta[idx, , drop = FALSE] %*% t(data_list$X_int_V)
+    eta <- sweep(eta, 2, data_list$log_pop_dens_V, '+')           # n_draws x n_A
+    lin <- gamma[idx, , drop = FALSE] %*% t(X_mark_A)             # n_draws x n_A
+    
+    for(t in seq_len(n_periods)) {
+      lam <- exp(eta + d1[idx, t])
+      pr  <- plogis(lin + d2[idx, t])
+      dom[, t]    <- dom[, t]    + colSums(lam * pr)
+      nondom[, t] <- nondom[, t] + colSums(lam * (1 - pr))
+    }
+  }
+  
+  # Back to integration-point order (cell x period)
+  ij <- cbind(inputs$loc_V, inputs$period_V)
+  list(lambda_dom    = dom[ij]    / n_d,
+       lambda_nondom = nondom[ij] / n_d)
+}
+
 #----- Posterior Intensity Map -----
-posterior_intensity <- function(samples_comb, model_summary) {
+posterior_intensity <- function(samples_comb, model_summary, surfaces) {
   # Summary label for plotting purposes
   label_df <- model_summary %>%
     mutate(label = if_else(type == 'num',
@@ -313,8 +387,8 @@ posterior_intensity <- function(samples_comb, model_summary) {
                            sprintf(paste0(metric, ': %d'), as.integer(value))))
   
   # Storing posterior estimates for the intensities and mark probabilities
-  post_mean_lambda_dom <- colMeans(samples_comb[,grep('lambda_sV_dom', colnames(samples_comb))])
-  post_mean_lambda_nondom <- colMeans(samples_comb[,grep('lambda_sV_nondom', colnames(samples_comb))])
+  post_mean_lambda_dom    <- surfaces$lambda_dom
+  post_mean_lambda_nondom <- surfaces$lambda_nondom
   
   to_plot <- st_drop_geometry(ips_sf) %>%
     mutate(Domestic = post_mean_lambda_dom,
@@ -544,36 +618,27 @@ visualize_problematic_knots <- function(samples_comb, knots, window_sf,
               knot_coords = knot_coords))
 }
 
-# LGCP log-likelihood for Poisson count with binomial marks
+# LGCP log-likelihood: sum(log lambda(s_i)) - integrated intensity.
+# `Lambda` is the integral of lambda over D x T, computed in the model
+# (separable intensity, so no per-period integration points are needed).
 d_lgcp <- nimbleFunction(
-  run = function(x         = double(1),
-                 lambda_sV = double(1),
-                 lambda_s  = double(1),
-                 E_V         = double(1),
-                 #volume    = double(0),
-                 #n_V       = double(0),
-                 log       = integer(0, default = 1)) {
+  run = function(x        = double(1),
+                 lambda_s = double(1),
+                 Lambda   = double(0),
+                 log      = integer(0, default = 1)) {
     returnType(double())
-    lambda_DT <- sum(E_V*lambda_sV)
-    val       <- sum(log(lambda_s)) - lambda_DT
+    val <- sum(log(lambda_s)) - Lambda
     if(log)    return(val)
     else       return(exp(val))
   }
 )
 
-# LGCP log-likelihood for Poisson count with binomial marks
+# Dummy simulator (needed by NIMBLE; the likelihood is all we use)
 r_lgcp <- nimbleFunction(
-  run = function(n         = integer(0),
-                 lambda_sV = double(1),
-                 lambda_s  = double(1),
-                 E_V         = double(1)
-                 #volume    = double(0),
-                 #n_V       = double(0)
-                 ) {
+  run = function(n        = integer(0),
+                 lambda_s = double(1),
+                 Lambda   = double(0)) {
     returnType(double(1))
-    ## here you must return a length‐n_points integer vector of simulated s's 
-    ## (for WAIC you only need the log‐lik, so you can simply return the observed s
-    ##  or a dummy, e.g. all zeros, if you don’t care about the *replicate*)
     out <- rep(0.0, length(lambda_s)) 
     return(out)
   }
