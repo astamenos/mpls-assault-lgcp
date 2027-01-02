@@ -282,8 +282,8 @@ MPLS_crime_sf <- MPLS_crime_sf %>%
          other = 1 - domestic_flag,
          across(c(other, domestic_flag),
                 ~ if_else(is.na(.x), median(.x, na.rm=TRUE), .x))
-  ) %>%
-  filter(N==1)
+  )
+# One row per case. N is the victim count, so keep multi-victim cases.
 
 # Jitter points slightly
 duplicated_pts <- MPLS_crime_sf %>%
@@ -302,7 +302,9 @@ duplicated_pts <- MPLS_crime_sf %>%
          x_j = coords_j[,'X'],
          y_j = coords_j[,'Y']) %>%
   select(-coords, -coords_j) %>%
-  st_drop_geometry()
+  st_drop_geometry() %>%
+  # A location can span two precincts or wards. One row per location.
+  distinct(geometry_str, .keep_all = TRUE)
 
 # Only jitter non-unique locations
 MPLS_crime_sf <- MPLS_crime_sf %>%
@@ -315,7 +317,6 @@ MPLS_crime_sf <- MPLS_crime_sf %>%
          y = if_else(is.na(y_j), y, y_j)) %>%
   st_as_sf(coords = c('x', 'y'), crs = st_crs(MPLS_crime_sf)) %>%
   select(-x_j, -y_j) %>%
-  filter(N==1) %>%
   st_set_crs(crs_use)
 
 # Yearly data summary of assaults
@@ -337,6 +338,7 @@ window <- as.owin(window_sf)
 # Remove points outside of window
 MPLS_crime_sf <- MPLS_crime_sf %>%
   st_filter(window_sf) 
+count_years(MPLS_crime_sf, "inside city, off water")
 MPLS_crime_sf <- st_join(
     MPLS_crime_sf,
     my_acs,
@@ -344,6 +346,7 @@ MPLS_crime_sf <- st_join(
     left = TRUE
   ) %>%
   drop_na(pop_dens)
+count_years(MPLS_crime_sf, "has census tract")
 
 # Remove geometry to create CSV
 MPLS_crime <- MPLS_crime_sf %>%

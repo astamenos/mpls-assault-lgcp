@@ -403,7 +403,7 @@ events_with_cell <- st_join(
 counts_df <- events_with_cell %>%
   group_by(grid_id, period) %>%
   summarise(
-    N = sum(N),
+    N = n(),  # cases, not victims
     Y = sum(Y),   
     domestic_flag = mean(domestic_flag),
     .groups = "drop"
